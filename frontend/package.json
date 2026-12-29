@@ -1,5 +1,5 @@
 {
-  "name": "blush-frontend",
+  "name": "tattoo-studio-demo",
   "private": true,
   "version": "0.0.0",
   "type": "module",
@@ -7,12 +7,11 @@
     "dev": "vite",
     "typecheck": "tsc -b --pretty false",
     "lint": "eslint .",
-    "test": "node --test tests/themes.test.mjs",
+    "test": "node --test tests/*.test.mjs",
     "build": "npm run typecheck && vite build",
     "preview": "vite preview"
   },
   "dependencies": {
-    "motion": "^15.0.3",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },
