@@ -18,7 +18,7 @@ npm run preview
 
 - Edit the studio name and artist name in `src/config/studio.ts`. The demo WhatsApp number is `918262939584`, the demo phone number is `+918262939584`, the demo location is Chikhli, Buldhana - 443201, and Instagram uses `https://www.instagram.com/mayuresh_mahimane/?hl=en`. Update styles, process steps, FAQs, and image descriptions there before client publication.
 - Replace the four images in `public/images/` with client-authorized tattoo photography before using this as a real studio site.
-- `public/logo/images.jpeg` is a generic supplied tattoo machine logo; the demo uses an editable text wordmark instead.
+- `public/logo/images.jpeg` is the supplied tattoo logo artwork. `public/logo/images.png` is the transparent-ink copy used on a warm, glass-effect tile; its separate blurred-glass name label stays transparent and adapts its text color to light or dark sections. The original JPEG remains unchanged.
 - `public/images/landscape studio.jpg` is a beauty salon stock image with a visible stock watermark, so it is not used.
 
 ## Demo limits

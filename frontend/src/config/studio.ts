@@ -2,8 +2,14 @@ const env = import.meta.env
 
 export const studio = {
   name: env.VITE_STUDIO_NAME || '[Studio Name]',
-  logo: '/logo/images.jpeg',
+  logo: '/logo/images.png',
   heroVideo: '/video/CINEMATIC TATTOO STUDIO  HANDHELD B ROLL  - Антон Волковский (1080p, h264).mp4',
+  environmentImage: {
+    src: '/images/landscape%20studio.jpg',
+    alt: 'A bright salon-style interior with a reception desk and styling stations, shown as a visual reference.',
+    width: 1024,
+    height: 682,
+  },
   artist: env.VITE_ARTIST_NAME || '[Artist Name]',
   city: env.VITE_STUDIO_CITY || 'Chikhli, Buldhana',
   address: env.VITE_STUDIO_ADDRESS || 'Maharashtra - 443201',
@@ -33,15 +39,52 @@ export const studio = {
     { number: '03', title: 'Studio consultation', detail: 'A direct conversation to establish direction, sizing and next steps.' },
   ],
   whyChooseUs: [
-    { number: '01', title: 'Personal from the start', detail: 'Your idea and references shape an original direction, considered for your placement and scale.' },
-    { number: '02', title: 'Designed for placement', detail: 'The composition takes body movement, available space and the level of detail into account.' },
-    { number: '03', title: 'Clear next steps', detail: 'Discuss the idea, design direction and practical details before arranging an appointment.' },
+    { number: '01', title: 'Experienced artists', detail: 'Explore each artist’s style, selected work and process before you start an enquiry.' },
+    { number: '02', title: 'Hygiene with care', detail: 'Clear hygiene practices should be explained before your session, so you know what to expect.' },
+    { number: '03', title: 'Quality materials', detail: 'Materials are selected with care; exact products can be shared once the studio confirms them.' },
+    { number: '04', title: 'A considered environment', detail: 'A focused studio setting, with room to settle in and talk through your idea.' },
   ],
-  demoArtists: [
-    { name: 'Artist 01', role: 'Blackwork & line', image: '/images/images.jpeg' },
-    { name: 'Artist 02', role: 'Realism & large scale', image: '/images/images%20(1).jpeg' },
-    { name: 'Artist 03', role: 'Ornamental & custom', image: '/images/images%20(3).jpeg' },
+  reviews: [
+    {
+      name: 'Mira K.',
+      initials: 'MK',
+      service: 'Fine-line tattoo',
+      rating: 5,
+      quote: 'We talked through placement and scale first. The final design felt personal and considered from the start.',
+    },
+    {
+      name: 'Rohan S.',
+      initials: 'RS',
+      service: 'Blackwork',
+      rating: 4,
+      quote: 'The conversation made the next steps clear, and I appreciated how the artwork was shaped around the idea.',
+    },
+    {
+      name: 'Anya P.',
+      initials: 'AP',
+      service: 'Piercing',
+      rating: 5,
+      quote: 'The placement options and care guidance were explained clearly, so I could make a considered choice.',
+    },
   ],
+  artistProfile: {
+    name: env.VITE_ARTIST_NAME || 'Ari Vale',
+    role: 'Tattoo artist · Custom work',
+    introduction: 'A considered approach to custom work, shaped around the idea, placement, scale and the way a piece lives on the body.',
+    visual: {
+      src: '/images/images.jpeg',
+      alt: 'Tattoo artwork shown as a demo portfolio reference, not an artist portrait',
+      caption: 'Portfolio visual reference · Demo asset',
+    },
+    specialties: [
+      { name: 'Blackwork', detail: 'Graphic shape and considered contrast.' },
+      { name: 'Fine line', detail: 'Measured detail and precise contours.' },
+      { name: 'Ornamental', detail: 'Pattern shaped around body placement.' },
+    ],
+    credentials: [
+      { title: 'Certification title', issuer: 'Issuing organization', year: 'Year' },
+    ],
+  },
   faqs: [
     { question: 'How do I start an enquiry?', answer: 'Send a short description, placement, approximate size, and any references you have. The studio can follow up with questions.' },
     { question: 'Can I bring a reference image?', answer: 'Yes. References help explain mood and direction. The final artwork should be developed for your placement with the artist.' },

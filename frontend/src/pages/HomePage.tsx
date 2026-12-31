@@ -1,17 +1,16 @@
-import { AnimatePresence, motion, useMotionValueEvent, useReducedMotion, useScroll, useSpring, useTransform } from 'framer-motion'
-import type { MotionValue } from 'framer-motion'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import type { FormEvent, ReactNode } from 'react'
-import { buildWhatsAppUrl, featuredGalleryImages, galleryCategories, galleryImages, portfolio, studio, studioLinks } from '../config/studio'
+import type { FormEvent, PointerEvent as ReactPointerEvent, ReactNode } from 'react'
+import { buildWhatsAppUrl, galleryCategories, galleryImages, portfolio, studio, studioLinks } from '../config/studio'
 import type { GalleryCategory, GalleryImage } from '../config/studio'
 import { DynamicAtmosphere, FloatingSocialButtons, GlassNavbar, WhatsAppCTA } from '../components/StudioChrome'
 
-function SectionHeading({ number, title, aside }: { number: string; title: ReactNode; aside?: string }) {
+function SectionHeading({ number, title, aside, id }: { number: string; title: ReactNode; aside?: string; id?: string }) {
   return (
     <header className="section-heading">
       <p className="section-index"><span>{number}</span> {aside}</p>
-      <h2>{title}</h2>
+      <h2 id={id}>{title}</h2>
     </header>
   )
 }
@@ -31,7 +30,7 @@ function LandingIntro() {
   if (!active) return null
   return (
     <div className="landing-intro" aria-hidden="true">
-      <img className="landing-logo" src={studio.logo} alt="" />
+      <img className="studio-logo-image landing-logo" src={studio.logo} alt="" />
       <div className="landing-lines"><i /><i /><i /></div>
       <div className="landing-count">093</div>
     </div>
@@ -79,163 +78,322 @@ function Hero() {
           <defs><path id="seal-path" d="M90,90 m-66,0 a66,66 0 1,1 132,0 a66,66 0 1,1 -132,0" /></defs>
           <text><textPath href="#seal-path">CUSTOM TATTOO · CHIKHLI · CUSTOM TATTOO · </textPath></text>
         </svg>
-        <img className="hero-seal-logo" src={studio.logo} alt="" />
+        <img className="studio-logo-image hero-seal-logo" src={studio.logo} alt="" />
       </div>
       <div className="hero-side-mark" aria-hidden="true">EST. DEMO / 093</div>
     </section>
   )
 }
 
-function AboutStudio() {
+const featuredTattooImages = galleryImages.filter((image) => image.category === 'Tattoo Art')
+
+type GalleryPauseReason = 'focus' | 'pointer' | 'scroll'
+
+function GalleryMarqueeCard({
+  image,
+  onSelect,
+  duplicate = false,
+}: {
+  image: GalleryImage
+  onSelect: (imageId: string) => void
+  duplicate?: boolean
+}) {
+  const artwork = (
+    <>
+      <img src={image.src} alt={duplicate ? '' : image.alt} loading="lazy" decoding="async" draggable={false} />
+      <span className="gallery-marquee-card-shade" aria-hidden="true" />
+      <span className="gallery-marquee-card-copy">
+        <small>{image.category}</small>
+        <strong>{image.title}</strong>
+      </span>
+    </>
+  )
+
+  if (duplicate) {
+    return <div className="gallery-marquee-card" onClick={() => onSelect(image.id)}>{artwork}</div>
+  }
+
   return (
-    <section className="manifesto section-shell" id="about" data-atmosphere="studio">
-      <div className="manifesto-kicker"><span>05</span><b>About the studio</b></div>
-      <div className="manifesto-grid">
-        <h2>Every mark<br />starts as<br /><em>a conversation.</em></h2>
-        <div className="manifesto-copy">
-          <p>We take the time to understand the idea, placement and reason behind it. The result is not a borrowed image. It is an original composition made to live naturally on the body.</p>
-          <a className="line-link" href="#enquire">Discuss your idea <span aria-hidden="true">↗</span></a>
-        </div>
-      </div>
-    </section>
+    <button
+      className="gallery-marquee-card"
+      type="button"
+      onClick={() => onSelect(image.id)}
+      aria-label={`View ${image.title}: ${image.alt}`}
+    >
+      {artwork}
+    </button>
   )
 }
 
-function GalleryBubbleCard({
-  image,
-  index,
-  galleryProgress,
-  reducedMotion,
-  onSelect,
-}: {
-  image: GalleryImage
-  index: number
-  galleryProgress: MotionValue<number>
-  reducedMotion: boolean
-  onSelect: (imageId: string) => void
-}) {
-  const start = index * 0.27
-  const range = [start, start + 0.055, start + 0.11, start + 0.2, start + 0.3]
-  const x = useTransform(galleryProgress, range, ['55vw', '18vw', '0vw', '0vw', '-45vw'])
-  const y = useTransform(galleryProgress, range, ['45vh', '14vh', '0vh', '0vh', '-28vh'])
-  const rotate = useTransform(galleryProgress, range, [4, 1, 0, 0, -4])
-  const scale = useTransform(galleryProgress, range, [0.65, 0.94, 1, 1, 0.78])
-  const opacity = useTransform(galleryProgress, range, [0, 0.8, 1, 1, 0])
+function GalleryMarquee({ images, onSelect }: { images: readonly GalleryImage[]; onSelect: (imageId: string) => void }) {
+  const viewport = useRef<HTMLDivElement>(null)
+  const firstGroup = useRef<HTMLDivElement>(null)
+  const pointerStart = useRef<{ id: number; type: string; x: number; moved: boolean } | null>(null)
+  const ignoreClick = useRef(false)
+  const clickResetTimer = useRef<number | null>(null)
+  const scrollResumeTimer = useRef<number | null>(null)
+  const pauseReasons = useRef({ focus: false, pointer: false, scroll: false })
+  const [cloneCount, setCloneCount] = useState(1)
+  const [isPaused, setIsPaused] = useState(false)
+  const [hasActivePointer, setHasActivePointer] = useState(false)
+  const [isDragging, setIsDragging] = useState(false)
+  const reducedMotion = useReducedMotion()
+
+  const updatePause = useCallback((reason: GalleryPauseReason, paused: boolean) => {
+    pauseReasons.current[reason] = paused
+    setIsPaused(Object.values(pauseReasons.current).some(Boolean))
+  }, [])
+
+  const pauseForScroll = useCallback(() => {
+    if (scrollResumeTimer.current !== null) window.clearTimeout(scrollResumeTimer.current)
+    updatePause('scroll', true)
+    scrollResumeTimer.current = window.setTimeout(() => {
+      scrollResumeTimer.current = null
+      updatePause('scroll', false)
+    }, 700)
+  }, [updatePause])
+
+  const normalizeScrollPosition = useCallback(() => {
+    const track = viewport.current
+    const group = firstGroup.current
+    if (!track || !group) return
+
+    const groupWidth = group.offsetWidth
+    if (groupWidth <= 0) return
+
+    const start = groupWidth * cloneCount
+    if (track.scrollLeft < start || track.scrollLeft >= start + groupWidth) {
+      const offset = ((track.scrollLeft - start) % groupWidth + groupWidth) % groupWidth
+      track.scrollLeft = start + offset
+    }
+  }, [cloneCount])
+
+  useLayoutEffect(() => {
+    const track = viewport.current
+    const group = firstGroup.current
+    if (!track || !group) return
+
+    const updateCloneCount = () => {
+      const groupWidth = group.offsetWidth
+      if (groupWidth <= 0) return
+
+      const nextCount = Math.max(1, Math.ceil(track.clientWidth / groupWidth) + 1)
+      setCloneCount((current) => current === nextCount ? current : nextCount)
+    }
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(updateCloneCount)
+
+    updateCloneCount()
+    observer?.observe(track)
+    observer?.observe(group)
+    return () => observer?.disconnect()
+  }, [])
+
+  useLayoutEffect(() => {
+    const track = viewport.current
+    const group = firstGroup.current
+    if (!track || !group) return
+    track.scrollLeft = group.offsetWidth * cloneCount
+  }, [cloneCount])
+
+  useEffect(() => {
+    if (!hasActivePointer) return
+
+    const finishPointer = (event: PointerEvent) => {
+      const start = pointerStart.current
+      if (!start || start.id !== event.pointerId) return
+
+      if (start.moved || event.type === 'pointercancel') {
+        ignoreClick.current = true
+        clickResetTimer.current = window.setTimeout(() => {
+          ignoreClick.current = false
+          clickResetTimer.current = null
+        }, 0)
+        pauseForScroll()
+      }
+
+      pointerStart.current = null
+      setHasActivePointer(false)
+      setIsDragging(false)
+      updatePause('pointer', false)
+    }
+
+    const movePointer = (event: PointerEvent) => {
+      const start = pointerStart.current
+      const track = viewport.current
+      if (!start || start.id !== event.pointerId || !track) return
+
+      const distance = event.clientX - start.x
+      if (Math.abs(distance) > 5) start.moved = true
+      if (!start.moved || start.type !== 'mouse') return
+
+      event.preventDefault()
+      setIsDragging(true)
+      track.scrollLeft -= distance
+      normalizeScrollPosition()
+      start.x = event.clientX
+    }
+
+    window.addEventListener('pointermove', movePointer)
+    window.addEventListener('pointerup', finishPointer)
+    window.addEventListener('pointercancel', finishPointer)
+    return () => {
+      window.removeEventListener('pointermove', movePointer)
+      window.removeEventListener('pointerup', finishPointer)
+      window.removeEventListener('pointercancel', finishPointer)
+    }
+  }, [hasActivePointer, normalizeScrollPosition, pauseForScroll, updatePause])
+
+  useEffect(() => () => {
+    if (clickResetTimer.current !== null) window.clearTimeout(clickResetTimer.current)
+    if (scrollResumeTimer.current !== null) window.clearTimeout(scrollResumeTimer.current)
+  }, [])
+
+  useEffect(() => {
+    if (reducedMotion || isPaused) return
+
+    const track = viewport.current
+    if (!track || !firstGroup.current) return
+
+    let frame = 0
+    let lastTime = 0
+    let isVisible = false
+
+    const stop = () => {
+      if (frame) cancelAnimationFrame(frame)
+      frame = 0
+      lastTime = 0
+    }
+    const tick = (time: number) => {
+      if (!isVisible || document.hidden) {
+        stop()
+        return
+      }
+      if (!lastTime) lastTime = time
+      const elapsed = Math.min(time - lastTime, 48)
+      lastTime = time
+      track.scrollLeft += elapsed * 0.04
+      normalizeScrollPosition()
+      frame = requestAnimationFrame(tick)
+    }
+    const start = () => {
+      if (!frame && isVisible && !document.hidden) frame = requestAnimationFrame(tick)
+    }
+    const observer = typeof IntersectionObserver === 'undefined'
+      ? null
+      : new IntersectionObserver(([entry]) => {
+        isVisible = entry?.isIntersecting ?? false
+        if (isVisible) start()
+        else stop()
+      }, { threshold: 0.01 })
+    const updateVisibility = () => {
+      if (document.hidden) stop()
+      else start()
+    }
+
+    if (observer) observer.observe(track)
+    else {
+      isVisible = true
+      start()
+    }
+    document.addEventListener('visibilitychange', updateVisibility)
+    return () => {
+      stop()
+      observer?.disconnect()
+      document.removeEventListener('visibilitychange', updateVisibility)
+    }
+  }, [isPaused, normalizeScrollPosition, reducedMotion])
+
+  const moveByCard = (direction: -1 | 1) => {
+    const track = viewport.current
+    const card = track?.querySelector<HTMLElement>('.gallery-marquee-card')
+    if (!track || !card) return
+    track.scrollBy({
+      left: direction * (card.getBoundingClientRect().width + 20),
+      behavior: reducedMotion ? 'auto' : 'smooth',
+    })
+  }
+
+  const renderGroup = (duplicate: boolean, key: string) => (
+    <div
+      className={`gallery-marquee-group${duplicate ? ' gallery-marquee-group-duplicate' : ''}`}
+      key={key}
+      ref={duplicate ? undefined : firstGroup}
+      aria-hidden={duplicate || undefined}
+    >
+      {images.map((image) => <GalleryMarqueeCard duplicate={duplicate} image={image} key={image.id} onSelect={onSelect} />)}
+    </div>
+  )
 
   return (
-    <motion.button
-      className="gallery-bubble-card"
-      type="button"
-      style={reducedMotion ? undefined : { x, y, rotate, scale, opacity, zIndex: index + 1 }}
-      onClick={() => onSelect(image.id)}
-      aria-label={`View ${image.title} in the gallery`}
-    >
-      <span className="gallery-bubble-frame">
-        <img src={image.src} alt={image.alt} loading="lazy" />
-        <span className="gallery-bubble-shade" aria-hidden="true" />
-        <span className="gallery-bubble-copy">
-          <small>{image.category}</small>
-          <b>{image.title}</b>
-          <span>{image.description}</span>
-        </span>
-        <span className="gallery-bubble-open" aria-hidden="true">↗</span>
-      </span>
-    </motion.button>
+    <div className="gallery-marquee-shell">
+      <div
+        className={`gallery-marquee-viewport${isDragging ? ' gallery-marquee-viewport-dragging' : ''}`}
+        ref={viewport}
+        role="region"
+        aria-label="Featured tattoo gallery"
+        tabIndex={0}
+        onScroll={normalizeScrollPosition}
+        onWheel={(event) => {
+          if (event.deltaX !== 0 || event.shiftKey) pauseForScroll()
+        }}
+        onFocus={(event) => updatePause('focus', event.target instanceof HTMLElement && event.target.matches(':focus-visible'))}
+        onBlur={(event) => {
+          if (!(event.relatedTarget instanceof Node) || !event.currentTarget.contains(event.relatedTarget)) updatePause('focus', false)
+        }}
+        onKeyDown={(event) => {
+          if (event.target !== event.currentTarget) return
+          if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+            event.preventDefault()
+            moveByCard(event.key === 'ArrowLeft' ? -1 : 1)
+          }
+        }}
+        onPointerDown={(event: ReactPointerEvent<HTMLDivElement>) => {
+          if (event.pointerType === 'mouse' && event.button !== 0) return
+          pointerStart.current = {
+            id: event.pointerId,
+            type: event.pointerType,
+            x: event.clientX,
+            moved: false,
+          }
+          setHasActivePointer(true)
+          updatePause('pointer', true)
+        }}
+        onClickCapture={(event) => {
+          if (!ignoreClick.current) return
+          ignoreClick.current = false
+          if (clickResetTimer.current !== null) window.clearTimeout(clickResetTimer.current)
+          clickResetTimer.current = null
+          event.preventDefault()
+          event.stopPropagation()
+        }}
+      >
+        <div className="gallery-marquee-track">
+          {Array.from({ length: cloneCount }, (_, index) => renderGroup(true, `leading-${index}`))}
+          {renderGroup(false, 'primary')}
+          {Array.from({ length: cloneCount }, (_, index) => renderGroup(true, `trailing-${index}`))}
+        </div>
+      </div>
+    </div>
   )
 }
 
 function Portfolio() {
   const [galleryOpen, setGalleryOpen] = useState(false)
   const [initialImageId, setInitialImageId] = useState<string | null>(null)
-  const [activeSlide, setActiveSlide] = useState(0)
-  const scrollTrack = useRef<HTMLDivElement>(null)
-  const { scrollYProgress } = useScroll({ target: scrollTrack, offset: ['start start', 'end end'] })
-  const galleryProgress = useSpring(scrollYProgress, { stiffness: 180, damping: 32, restDelta: 0.001 })
-  const reducedMotion = useReducedMotion()
-  const progressScale = useTransform(galleryProgress, [0, 1], [0, 1])
-  const viewAllOpacity = useTransform(galleryProgress, [0.82, 0.93, 1], [0, 1, 1])
-  const viewAllScale = useTransform(galleryProgress, [0.82, 0.93, 1], [0.85, 1, 1])
-  const viewAllY = useTransform(galleryProgress, [0.82, 0.93, 1], ['3rem', '0rem', '0rem'])
-  const activeImage = featuredGalleryImages[activeSlide] ?? featuredGalleryImages[0]
-  const orbitLabels = ['Test 01', 'Test 02', 'Test 03', 'Test 04', 'Test 05', 'Test 06', 'Test 07'] as const
   const closeGallery = useCallback(() => setGalleryOpen(false), [])
   const openGallery = useCallback((imageId?: string) => {
     setInitialImageId(imageId ?? null)
     setGalleryOpen(true)
   }, [])
 
-  useMotionValueEvent(galleryProgress, 'change', (value) => {
-    const nextSlide = Math.min(galleryCategories.length - 1, Math.floor(value * galleryCategories.length))
-    setActiveSlide((currentSlide) => currentSlide === nextSlide ? currentSlide : nextSlide)
-  })
-
   return (
     <section className="portfolio section-shell" id="gallery" data-atmosphere="portfolio">
-      <SectionHeading number="01" aside="Three expressions / selected work" title={<>The<br /><em>gallery.</em></>} />
-      <div className={`gallery-scroll-track ${reducedMotion ? 'gallery-scroll-track-static' : ''}`} ref={scrollTrack}>
-        <div className="gallery-sticky-stage">
-          <aside className="gallery-copy-panel" aria-live="polite">
-            <div className="gallery-copy-progress" aria-hidden="true">
-              <motion.span className="gallery-copy-progress-fill" style={{ scaleY: progressScale }} />
-            </div>
-            <AnimatePresence mode="wait" initial={false}>
-              {activeImage && (
-                <motion.div
-                  className="gallery-copy-content"
-                  key={activeImage.id}
-                  initial={reducedMotion ? false : { opacity: 0, y: 18 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={reducedMotion ? { opacity: 0 } : { opacity: 0, y: -14 }}
-                  transition={{ duration: reducedMotion ? 0 : 0.32, ease: [0.16, 0.76, 0.24, 1] }}
-                >
-                  <p className="gallery-copy-count">0{activeSlide + 1} <span>/ 0{galleryCategories.length}</span></p>
-                  <p className="gallery-copy-category">{activeImage.category}</p>
-                  <h3>{activeImage.title}</h3>
-                  <p className="gallery-copy-description">{activeImage.description}</p>
-                  <span className="gallery-copy-hint">Scroll to explore <i aria-hidden="true">↓</i></span>
-                </motion.div>
-              )}
-            </AnimatePresence>
-          </aside>
-
-          <div className="gallery-bubble-stage">
-            {featuredGalleryImages.map((image, index) => (
-              <GalleryBubbleCard
-                galleryProgress={galleryProgress}
-                image={image}
-                index={index}
-                key={image.id}
-                reducedMotion={reducedMotion === true}
-                onSelect={openGallery}
-              />
-            ))}
-            {!reducedMotion && (
-              <motion.div
-                className="gallery-orbit-entrance"
-                style={{ opacity: viewAllOpacity, scale: viewAllScale }}
-                aria-hidden="true"
-              >
-                <div className="gallery-orbit-ring">
-                  {orbitLabels.map((label) => (
-                    <span className="gallery-orbit-node" key={label}>
-                      <span className="gallery-orbit-label">{label}</span>
-                    </span>
-                  ))}
-                </div>
-              </motion.div>
-            )}
-            <motion.button
-              className="gallery-view-all-button"
-              type="button"
-              style={reducedMotion ? undefined : { opacity: viewAllOpacity, scale: viewAllScale, y: viewAllY }}
-              onClick={() => openGallery()}
-            >
-              <span>Explore all works</span>
-              <b>{String(galleryImages.length).padStart(2, '0')} images</b>
-              <i aria-hidden="true">↗</i>
-            </motion.button>
-          </div>
-        </div>
+      <SectionHeading number="01" aside="Selected tattoo art / studio references" title={<>The<br /><em>gallery.</em></>} />
+      <GalleryMarquee images={featuredTattooImages} onSelect={openGallery} />
+      <div className="gallery-explore-wrap">
+        <button className="gallery-explore-more" type="button" onClick={() => openGallery()}>
+          Explore more <span aria-hidden="true">↗</span>
+        </button>
       </div>
       <p className="portfolio-note">Supplied imagery is used only as a visual reference. Replace with verified artist work before publication.</p>
       <GalleryDialog isOpen={galleryOpen} initialImageId={initialImageId} onClose={closeGallery} />
@@ -247,8 +405,8 @@ const serviceShowcaseItems = [
   {
     number: '01',
     eyebrow: 'TATTOO ART',
-    title: 'Art, made for you.',
-    copy: 'Custom artwork shaped around your idea, placement and scale.',
+    title: 'Made to stay with you.',
+    copy: 'Custom artwork shaped around your idea, story, placement and scale.',
     image: '/images/images.jpeg',
     alt: 'Detailed blackwork tattoo running down a forearm',
     imageLabel: 'Custom composition',
@@ -260,8 +418,8 @@ const serviceShowcaseItems = [
   {
     number: '02',
     eyebrow: 'PIERCING',
-    title: 'Precision in every detail.',
-    copy: 'Thoughtful placement and clear guidance for a considered choice.',
+    title: 'A detail, deliberately placed.',
+    copy: 'A considered placement, jewellery options and clear guidance for your choice.',
     image: '/images/piercing1.webp',
     alt: 'A close-up of an ear with several small stud piercings',
     imageLabel: 'Placement study',
@@ -274,7 +432,7 @@ const serviceShowcaseItems = [
     number: '03',
     eyebrow: 'LASER REMOVAL',
     title: 'A considered next step.',
-    copy: 'Explore suitability, aftercare and expected sessions in a consultation.',
+    copy: 'Talk through suitability, aftercare and possible session expectations in a consultation.',
     image: '/images/What-Is-Laser-Tattoo-Removal.webp',
     alt: 'Laser treatment applied to an arm tattoo during a removal session',
     imageLabel: 'Laser treatment',
@@ -288,48 +446,36 @@ const serviceShowcaseItems = [
 function Services() {
   return (
     <section className="styles-section section-shell" id="services" data-atmosphere="styles">
-      <SectionHeading number="02" aside="Studio services / three directions" title={<>The art<br /><em>of change.</em></>} />
+      <SectionHeading number="02" aside="Three ways to make a mark" title={<>Three ways<br /><em>to make a mark.</em></>} />
+      <p className="service-section-intro">From a mark made to last, to a detail chosen for today, to a fresh start — explore what feels right for you.</p>
       <div className="service-showcase">
         {serviceShowcaseItems.map((service) => (
           <article className="service-row" key={service.number} aria-labelledby={`service-title-${service.number}`}>
-            <header className="service-row-intro">
-              <p className="service-row-eyebrow"><span>{service.number}</span> / {service.eyebrow}</p>
-              <h3 id={`service-title-${service.number}`}>{service.title}</h3>
-            </header>
-            <a className="service-row-image" href="#gallery" aria-label={`Explore gallery: ${service.imageLabel}`}>
-              <img src={service.image} alt={service.alt} loading="lazy" decoding="async" />
-              <span className="service-row-badge">{service.imageLabel}</span>
-              <span className="service-row-caption">{service.detail}</span>
-            </a>
-            <p className="service-row-copy">{service.copy}</p>
-            <div className="service-row-details">
-              <p className="service-row-details-label">IN FOCUS</p>
-              <ul>
-                {service.highlights.map((highlight) => (
-                  <li key={highlight}><span aria-hidden="true">—</span>{highlight}</li>
-                ))}
-              </ul>
-              <a className="service-row-link" href={service.actionHref}>
-                {service.actionLabel}<span aria-hidden="true">↗</span>
-              </a>
+            <div className="service-row-copy-panel">
+              <header className="service-row-intro">
+                <p className="service-row-eyebrow"><span>{service.number}</span><i aria-hidden="true"> / </i>{service.eyebrow}</p>
+                <h3 id={`service-title-${service.number}`}>{service.title}</h3>
+              </header>
+              <p className="service-row-copy">{service.copy}</p>
+              <div className="service-row-details">
+                <p className="service-row-details-label">THE APPROACH</p>
+                <ul>
+                  {service.highlights.map((highlight) => (
+                    <li key={highlight}><span aria-hidden="true">—</span>{highlight}</li>
+                  ))}
+                </ul>
+                <a className="service-row-link" href={service.actionHref}>
+                  {service.actionLabel}<span aria-hidden="true">↗</span>
+                </a>
+              </div>
             </div>
-          </article>
-        ))}
-      </div>
-      <div className="styles-deck">
-        <p>Style gives us a starting language, not a box to work inside.</p>
-        <div>
-          <span>Every direction is adapted</span>
-          <b>By placement · scale · skin</b>
-        </div>
-      </div>
-      <div className="style-list">
-        {studio.styles.map((style) => (
-          <article key={style.number}>
-            <span>{style.number}</span>
-            <h3>{style.title}</h3>
-            <p>{style.detail}</p>
-            <i aria-hidden="true">↗</i>
+            <figure className="service-row-visual">
+              <a className="service-row-image" href="#gallery" aria-label={`Explore gallery: ${service.imageLabel}`}>
+                <img src={service.image} alt={service.alt} loading="lazy" decoding="async" />
+                <span className="service-row-image-index" aria-hidden="true">{service.number}<i> / 03</i></span>
+              </a>
+              <figcaption><span>{service.imageLabel}</span><span>{service.detail}</span></figcaption>
+            </figure>
           </article>
         ))}
       </div>
@@ -338,56 +484,140 @@ function Services() {
 }
 
 function Artist() {
+  const artist = studio.artistProfile
+
   return (
-    <section className="artist-section section-shell" id="artist" data-atmosphere="artist">
-      <div className="artist-heading">
-        <p className="artist-index">04 / The hand</p>
-        <h2>Meet the<br /><em>artists.</em></h2>
-        <p>Different strengths. One shared standard: thoughtful placement, clear communication and work made specifically for the person receiving it.</p>
-        <a className="line-link" href="#enquire">Start with an artist <span aria-hidden="true">↗</span></a>
-      </div>
-      <div className="artist-team">
-        {studio.demoArtists.map((artist, index) => (
-          <article className="demo-artist" key={artist.name}>
-            <div className="demo-artist-image">
-              <img src={artist.image} alt={`Demo visual reference for ${artist.name}`} loading="lazy" />
-              <span>0{index + 1}</span>
-            </div>
-            <div className="demo-artist-meta"><div><h3>{artist.name}</h3><p>{artist.role}</p></div><i aria-hidden="true">↗</i></div>
-            <small>Demo profile — replace before publication</small>
-          </article>
-        ))}
+    <section className="artist-section section-shell" id="artist" data-atmosphere="artist" aria-labelledby="artist-section-title">
+      <figure className="artist-visual">
+        <div className="artist-visual-frame">
+          <img src={artist.visual.src} alt={artist.visual.alt} loading="lazy" decoding="async" />
+          <span className="artist-visual-index" aria-hidden="true">04 / 01</span>
+          <span className="artist-visual-note">Selected work · Demo reference</span>
+        </div>
+        <figcaption>{artist.visual.caption}</figcaption>
+      </figure>
+
+      <div className="artist-profile">
+        <p className="artist-index">04 / The hand behind the work</p>
+        <h2 id="artist-section-title">Meet the<br /><em>artist.</em></h2>
+        <div className="artist-identity">
+          <div>
+            <h3>{artist.name}</h3>
+            <p>{artist.role}</p>
+          </div>
+          <span className="artist-demo-tag">Demo profile</span>
+        </div>
+        <p className="artist-introduction">{artist.introduction}</p>
+
+        <section className="artist-specialties" aria-labelledby="artist-specialties-title">
+          <h3 className="artist-detail-label" id="artist-specialties-title">Signature skills</h3>
+          <ul>
+            {artist.specialties.map((specialty) => (
+              <li key={specialty.name}>
+                <span>{specialty.name}</span>
+                <p>{specialty.detail}</p>
+              </li>
+            ))}
+          </ul>
+        </section>
+
+        <section className="artist-credentials" aria-labelledby="artist-credentials-title">
+          <div className="artist-credentials-heading">
+            <h3 className="artist-detail-label" id="artist-credentials-title">Certifications & training</h3>
+            <span>Details to verify</span>
+          </div>
+          {artist.credentials.map((credential) => (
+            <article className="artist-credential" key={credential.title}>
+              <span className="artist-credential-mark" aria-hidden="true">C</span>
+              <div>
+                <h4>{credential.title}</h4>
+                <p>{credential.issuer} <i aria-hidden="true">·</i> {credential.year}</p>
+              </div>
+            </article>
+          ))}
+          <p className="artist-credential-note">Demo fields — replace with verified credential details before publication.</p>
+        </section>
+
+        <div className="artist-actions">
+          <a className="artist-primary-link" href="#enquire">Discuss a piece <span aria-hidden="true">↗</span></a>
+          <a className="artist-secondary-link" href="#gallery">View selected work</a>
+        </div>
       </div>
     </section>
   )
 }
 
-function WhyChooseStudio() {
+function AboutStudio() {
   return (
-    <section className="why-choose-section section-shell" data-atmosphere="why-us">
-      <SectionHeading number="03" aside="The studio / our approach" title={<>Why choose<br /><em>our studio?</em></>} />
-      <div className="why-choose-grid">
-        {studio.whyChooseUs.map((reason) => (
-          <article className="why-choose-card" key={reason.number}>
-            <span>{reason.number}</span>
-            <h3>{reason.title}</h3>
-            <p>{reason.detail}</p>
-          </article>
-        ))}
+    <section className="why-choose-section section-shell" id="about" data-atmosphere="studio" aria-labelledby="studio-approach-title">
+      <SectionHeading number="03" aside="The studio / our approach" id="studio-approach-title" title={<>Good work<br /><em>starts here.</em></>} />
+      <p className="why-choose-intro">Every mark starts as a conversation. We take time to understand the idea, placement and reason behind it, then shape an original composition made to live naturally on the body.</p>
+      <div className="why-choose-layout">
+        <figure className="why-environment">
+          <div className="why-environment-frame">
+            <img
+              src={studio.environmentImage.src}
+              alt={studio.environmentImage.alt}
+              width={studio.environmentImage.width}
+              height={studio.environmentImage.height}
+              loading="lazy"
+              decoding="async"
+            />
+            <span className="why-environment-index" aria-hidden="true">STUDIO / 01</span>
+          </div>
+          <figcaption><span>Studio setting</span><span>Supplied interior · Visual reference</span></figcaption>
+        </figure>
+        <div className="why-choose-list">
+          {studio.whyChooseUs.map((reason) => (
+            <article className="why-choose-row" key={reason.number}>
+              <span className="why-choose-number">{reason.number}</span>
+              <div>
+                <h3>{reason.title}</h3>
+                <p>{reason.detail}</p>
+              </div>
+            </article>
+          ))}
+          <a className="line-link" href="#enquire">Discuss your idea <span aria-hidden="true">↗</span></a>
+        </div>
       </div>
     </section>
+  )
+}
+
+function ReviewCard({ review, index, featured = false }: { review: (typeof studio.reviews)[number]; index: number; featured?: boolean }) {
+  return (
+    <article className={`review-card${featured ? ' review-card-featured' : ''}`}>
+      <div className="review-card-meta">
+        <span>DEMO REVIEW / 0{index + 1}</span>
+        <span>{review.service}</span>
+      </div>
+      <div className="review-rating" aria-label={`Sample rating: ${review.rating} out of 5`}>
+        <span className="review-stars" aria-hidden="true">
+          {Array.from({ length: 5 }, (_, starIndex) => <i className={starIndex < review.rating ? 'is-filled' : ''} key={starIndex}>★</i>)}
+        </span>
+        <span className="review-rating-value">{review.rating} / 5 <i>sample</i></span>
+      </div>
+      <blockquote><p>“{review.quote}”</p></blockquote>
+      <footer className="review-card-author">
+        <span className="review-initials" aria-hidden="true">{review.initials}</span>
+        <div><cite>{review.name}</cite><small>Fictional demo reviewer</small></div>
+        <span className="review-demo-mark">DEMO</span>
+      </footer>
+    </article>
   )
 }
 
 function CustomerReviews() {
+  const [featuredReview, ...supportingReviews] = studio.reviews
+
   return (
-    <section className="reviews-section section-shell" id="reviews" data-atmosphere="reviews">
-      <SectionHeading number="06" aside="Customer reviews" title={<>Client<br /><em>stories.</em></>} />
-      <div className="reviews-message">
-        <span aria-hidden="true">“</span>
-        <div>
-          <h3>Verified client feedback belongs here.</h3>
-          <p>Customer reviews have not been supplied for this demo. Add approved, verified feedback before publication.</p>
+    <section className="reviews-section section-shell" id="reviews" data-atmosphere="reviews" aria-labelledby="reviews-title">
+      <SectionHeading number="06" aside="Demo reviews / sample content" id="reviews-title" title={<>In their<br /><em>words.</em></>} />
+      <p className="reviews-demo-note">Fictional names, comments and ratings for layout demonstration — replace with approved, verified client feedback before publication.</p>
+      <div className="reviews-layout">
+        {featuredReview && <ReviewCard review={featuredReview} index={0} featured />}
+        <div className="reviews-supporting">
+          {supportingReviews.map((review, index) => <ReviewCard index={index + 1} key={review.name} review={review} />)}
         </div>
       </div>
     </section>
@@ -715,7 +945,7 @@ function GalleryDialog({
 
 export default function HomePage() {
   useEffect(() => {
-    const nodes = document.querySelectorAll<HTMLElement>('.manifesto-grid, .styles-deck, .style-list article, .why-choose-card, .artist-heading, .artist-team, .demo-artist, .reviews-message, .enquiry-heading, .enquiry-form, .faq-list')
+    const nodes = document.querySelectorAll<HTMLElement>('.why-environment, .styles-deck, .style-list article, .why-choose-row, .artist-visual, .artist-profile, .reviews-layout, .enquiry-heading, .enquiry-form, .faq-list')
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches || !('IntersectionObserver' in window)) {
       nodes.forEach((node) => (node as HTMLElement).dataset.visible = 'true')
       return
@@ -745,7 +975,6 @@ export default function HomePage() {
         <Hero />
         <Services />
         <Portfolio />
-        <WhyChooseStudio />
         <Artist />
         <AboutStudio />
         <CustomerReviews />
@@ -755,7 +984,7 @@ export default function HomePage() {
       <footer className="footer-root" id="contact" data-atmosphere="footer">
         <div className="footer-brand-block">
           <a className="footer-brand" href="#top">
-            <img className="footer-brand-logo" src={studio.logo} alt="" />
+            <img className="studio-logo-image footer-brand-logo" src={studio.logo} alt="" />
             <span className="footer-brand-copy">{studio.name}<small>Independent tattoo studio</small></span>
           </a>
           <p className="footer-notice">{studio.notice}</p>

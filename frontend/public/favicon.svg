@@ -5,5 +5,5 @@
     </clipPath>
   </defs>
   <circle cx="32" cy="32" r="31" fill="#fff" />
-  <image href="/logo/images.jpeg" width="64" height="64" preserveAspectRatio="xMidYMid slice" clip-path="url(#round-logo)" />
+  <image href="/logo/images.png" width="64" height="64" preserveAspectRatio="xMidYMid slice" clip-path="url(#round-logo)" />
 </svg>

@@ -129,7 +129,7 @@ export function GlassNavbar() {
 
   return <header className="header">
     <a className="wordmark" href="#top" aria-label={`${studio.name}, home`} onClick={() => setOpen(false)}>
-      <img className="wordmark-logo" src={studio.logo} alt="" />
+      <img className="studio-logo-image wordmark-logo" src={studio.logo} alt="" />
       <span className="wordmark-copy">{studio.name}<small>INDEPENDENT TATTOO STUDIO</small></span>
     </a>
     <nav id="site-navigation" className={`navigation ${open ? 'navigation-open' : ''}`} aria-label="Main navigation">
