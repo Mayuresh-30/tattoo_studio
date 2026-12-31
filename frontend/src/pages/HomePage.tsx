@@ -67,7 +67,7 @@ function Hero() {
         <div className="hero-actions">
           <WhatsAppCTA className="hero-primary">Start a project</WhatsAppCTA>
           {!studioLinks.whatsapp && <a className="hero-primary" href="#enquire">Start a project</a>}
-          <a className="hero-secondary" href="#work"><span>Selected work</span><i aria-hidden="true">↓</i></a>
+          <a className="hero-secondary" href="#gallery"><span>Selected work</span><i aria-hidden="true">↓</i></a>
         </div>
       </div>
       <div className="hero-seal" aria-hidden="true">
@@ -82,10 +82,10 @@ function Hero() {
   )
 }
 
-function Manifesto() {
+function AboutStudio() {
   return (
-    <section className="manifesto section-shell" id="approach" data-atmosphere="studio">
-      <div className="manifesto-kicker"><span>01</span><b>Our approach</b></div>
+    <section className="manifesto section-shell" id="about" data-atmosphere="studio">
+      <div className="manifesto-kicker"><span>05</span><b>About the studio</b></div>
       <div className="manifesto-grid">
         <h2>Every mark<br />starts as<br /><em>a conversation.</em></h2>
         <div className="manifesto-copy">
@@ -99,8 +99,8 @@ function Manifesto() {
 
 function Portfolio({ onSelect }: { onSelect: (index: number) => void }) {
   return (
-    <section className="portfolio section-shell" id="work" data-atmosphere="portfolio">
-      <SectionHeading number="02" aside="Selected work / demo references" title={<>Visual<br /><em>evidence.</em></>} />
+    <section className="portfolio section-shell" id="gallery" data-atmosphere="portfolio">
+      <SectionHeading number="01" aside="Selected work / demo references" title={<>The<br /><em>gallery.</em></>} />
       <div className="portfolio-grid">
         {portfolio.map((item, index) => (
           <button className={`portfolio-card portfolio-card-${index + 1}`} type="button" key={item.src} onClick={() => onSelect(index)} aria-label={`View ${item.title}, ${item.style}`}>
@@ -114,10 +114,10 @@ function Portfolio({ onSelect }: { onSelect: (index: number) => void }) {
   )
 }
 
-function Styles() {
+function Services() {
   return (
-    <section className="styles-section section-shell" id="styles" data-atmosphere="styles">
-      <SectionHeading number="03" aside="Directions / techniques" title={<>Choose the<br /><em>language.</em></>} />
+    <section className="styles-section section-shell" id="services" data-atmosphere="styles">
+      <SectionHeading number="02" aside="Services / tattoo styles" title={<>Choose your<br /><em>direction.</em></>} />
       <div className="styles-deck">
         <p>Style gives us a starting language, not a box to work inside.</p>
         <div>
@@ -149,7 +149,7 @@ function Styles() {
 
 function Artist() {
   return (
-    <section className="artist-section section-shell" data-atmosphere="artist">
+    <section className="artist-section section-shell" id="artist" data-atmosphere="artist">
       <div className="artist-heading">
         <p className="artist-index">04 / The hand</p>
         <h2>Meet the<br /><em>artists.</em></h2>
@@ -172,40 +172,49 @@ function Artist() {
   )
 }
 
-function Process() {
+function WhyChooseStudio() {
   return (
-    <section className="process-section section-shell" data-atmosphere="process">
-      <SectionHeading number="05" aside="Before / during / after" title={<>The route<br /><em>to the mark.</em></>} />
-      <div className="process-intro">
-        <p>A clear process keeps the work personal and the next step easy to understand.</p>
-        <div><span>Session pace</span><b>Consult · prepare · tattoo · aftercare</b></div>
-      </div>
-      <div className="process-track">
-        {studio.process.map((step) => (
-          <article key={step.number}>
-            <span>{step.number}</span>
-            <h3>{step.title}</h3>
-            <p>{step.detail}</p>
+    <section className="why-choose-section section-shell" data-atmosphere="why-us">
+      <SectionHeading number="03" aside="The studio / our approach" title={<>Why choose<br /><em>our studio?</em></>} />
+      <div className="why-choose-grid">
+        {studio.whyChooseUs.map((reason) => (
+          <article className="why-choose-card" key={reason.number}>
+            <span>{reason.number}</span>
+            <h3>{reason.title}</h3>
+            <p>{reason.detail}</p>
           </article>
         ))}
       </div>
-      <div className="process-preparation">
-        <article>
-          <p>Bring to the session</p>
-          <ul>
-            <li>References and the agreed placement</li>
-            <li>Comfortable clothing that exposes the area</li>
-            <li>Water and simple refreshments if useful</li>
-          </ul>
-        </article>
-        <article>
-          <p>We take care of</p>
-          <ul>
-            <li>Final stencil and placement check</li>
-            <li>A clean, prepared working area</li>
-            <li>Aftercare guidance specific to the work</li>
-          </ul>
-        </article>
+    </section>
+  )
+}
+
+function CustomerReviews() {
+  return (
+    <section className="reviews-section section-shell" id="reviews" data-atmosphere="reviews">
+      <SectionHeading number="06" aside="Customer reviews" title={<>Client<br /><em>stories.</em></>} />
+      <div className="reviews-message">
+        <span aria-hidden="true">“</span>
+        <div>
+          <h3>Verified client feedback belongs here.</h3>
+          <p>Customer reviews have not been supplied for this demo. Add approved, verified feedback before publication.</p>
+        </div>
+      </div>
+    </section>
+  )
+}
+
+function FAQ() {
+  return (
+    <section className="faq-section section-shell" id="faq" data-atmosphere="faq">
+      <SectionHeading number="07" aside="Common questions" title={<>Before you<br /><em>begin.</em></>} />
+      <div className="faq-list">
+        {studio.faqs.map((faq) => (
+          <details key={faq.question}>
+            <summary>{faq.question}<i aria-hidden="true">+</i></summary>
+            <p>{faq.answer}</p>
+          </details>
+        ))}
       </div>
     </section>
   )
@@ -241,7 +250,7 @@ function Enquiry() {
   return (
     <section className="enquiry-section section-shell" id="enquire" data-atmosphere="enquiry">
       <div className="enquiry-heading">
-        <p>06 / Enquiry</p>
+        <p>08 / Appointment form</p>
         <h2>Make the first<br /><em>move.</em></h2>
       </div>
       <form className="enquiry-form" onSubmit={handleSubmit}>
@@ -266,29 +275,6 @@ function Enquiry() {
   )
 }
 
-function Details() {
-  return (
-    <section className="details-section section-shell" id="details" data-atmosphere="contact">
-      <div className="details-copy">
-        <p>07 / Location</p>
-        <h2>Find<br /><em>the studio.</em></h2>
-      </div>
-      <div className="details-content">
-        <div><span>Address</span><p>{studio.city}<br />{studio.address}</p>{studioLinks.map && <a href={studioLinks.map} target="_blank" rel="noreferrer noopener">Open in Maps ↗</a>}</div>
-        <div><span>Connect</span>{studioLinks.instagram && <a href={studioLinks.instagram} target="_blank" rel="noreferrer noopener">Instagram ↗</a>}<WhatsAppCTA>WhatsApp</WhatsAppCTA></div>
-      </div>
-      <div className="faq-list">
-        {studio.faqs.map((faq) => (
-          <details key={faq.question}>
-            <summary>{faq.question}<i aria-hidden="true">+</i></summary>
-            <p>{faq.answer}</p>
-          </details>
-        ))}
-      </div>
-    </section>
-  )
-}
-
 function GalleryDialog({ index, onClose, onChange }: { index: number | null; onClose: () => void; onChange: (index: number) => void }) {
   const dialog = useRef<HTMLDialogElement>(null)
   useEffect(() => {
@@ -309,7 +295,7 @@ export default function HomePage() {
   const [selectedImage, setSelectedImage] = useState<number | null>(null)
 
   useEffect(() => {
-    const nodes = document.querySelectorAll<HTMLElement>('.manifesto-grid, .portfolio-card, .styles-deck, .service-strip article, .style-list article, .artist-heading, .artist-team, .demo-artist, .process-intro, .process-track article, .process-preparation article, .enquiry-heading, .enquiry-form, .details-copy, .details-content, .faq-list')
+    const nodes = document.querySelectorAll<HTMLElement>('.manifesto-grid, .portfolio-card, .styles-deck, .service-strip article, .style-list article, .why-choose-card, .artist-heading, .artist-team, .demo-artist, .reviews-message, .enquiry-heading, .enquiry-form, .faq-list')
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches || !('IntersectionObserver' in window)) {
       nodes.forEach((node) => (node as HTMLElement).dataset.visible = 'true')
       return
@@ -337,20 +323,33 @@ export default function HomePage() {
       <GlassNavbar />
       <main id="main">
         <Hero />
-        <Manifesto />
         <Portfolio onSelect={setSelectedImage} />
-        <Styles />
+        <Services />
+        <WhyChooseStudio />
         <Artist />
-        <Process />
+        <AboutStudio />
+        <CustomerReviews />
+        <FAQ />
         <Enquiry />
-        <Details />
       </main>
-      <footer className="footer-root" data-atmosphere="footer">
-        <a className="footer-brand" href="#top">
-          <img className="footer-brand-logo" src={studio.logo} alt="" />
-          <span className="footer-brand-copy">{studio.name}<small>Independent tattoo studio</small></span>
-        </a>
-        <p>{studio.notice}</p>
+      <footer className="footer-root" id="contact" data-atmosphere="footer">
+        <div className="footer-brand-block">
+          <a className="footer-brand" href="#top">
+            <img className="footer-brand-logo" src={studio.logo} alt="" />
+            <span className="footer-brand-copy">{studio.name}<small>Independent tattoo studio</small></span>
+          </a>
+          <p className="footer-notice">{studio.notice}</p>
+        </div>
+        <div className="footer-contact">
+          <span>Visit</span>
+          <p>{studio.city}<br />{studio.address}</p>
+          {studioLinks.map && <a href={studioLinks.map} target="_blank" rel="noreferrer noopener">Open in Maps ↗</a>}
+        </div>
+        <div className="footer-contact">
+          <span>Connect</span>
+          {studioLinks.instagram && <a href={studioLinks.instagram} target="_blank" rel="noreferrer noopener">Instagram ↗</a>}
+          <WhatsAppCTA>WhatsApp</WhatsAppCTA>
+        </div>
         <a className="footer-top" href="#top">Back to top ↑</a>
         <div className="footer-bottom"><span>© {new Date().getFullYear()} {studio.name}</span><span>Demo experience</span></div>
       </footer>

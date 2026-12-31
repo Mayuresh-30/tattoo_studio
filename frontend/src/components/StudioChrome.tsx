@@ -3,10 +3,11 @@ import type { ReactNode } from 'react'
 import { studio, studioLinks } from '../config/studio'
 
 const links = [
-  ['Work', '#work'],
-  ['Approach', '#approach'],
-  ['Styles', '#styles'],
-  ['Enquire', '#enquire'],
+  ['Gallery', '#gallery'],
+  ['Services', '#services'],
+  ['Artist', '#artist'],
+  ['About', '#about'],
+  ['Contact', '#contact'],
 ] as const
 
 export function ScrollProgressIndicator() {

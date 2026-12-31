@@ -32,6 +32,11 @@ export const studio = {
     { number: '02', title: 'Cover work', detail: 'A considered redesign shaped around the existing tattoo and available space.' },
     { number: '03', title: 'Studio consultation', detail: 'A direct conversation to establish direction, sizing and next steps.' },
   ],
+  whyChooseUs: [
+    { number: '01', title: 'Personal from the start', detail: 'Your idea and references shape an original direction, considered for your placement and scale.' },
+    { number: '02', title: 'Designed for placement', detail: 'The composition takes body movement, available space and the level of detail into account.' },
+    { number: '03', title: 'Clear next steps', detail: 'Discuss the idea, design direction and practical details before arranging an appointment.' },
+  ],
   demoArtists: [
     { name: 'Artist 01', role: 'Blackwork & line', image: '/images/images.jpeg' },
     { name: 'Artist 02', role: 'Realism & large scale', image: '/images/images%20(1).jpeg' },
