@@ -2,6 +2,8 @@ const env = import.meta.env
 
 export const studio = {
   name: env.VITE_STUDIO_NAME || '[Studio Name]',
+  logo: '/logo/images.jpeg',
+  heroVideo: '/video/CINEMATIC TATTOO STUDIO  HANDHELD B ROLL  - Антон Волковский (1080p, h264).mp4',
   artist: env.VITE_ARTIST_NAME || '[Artist Name]',
   city: env.VITE_STUDIO_CITY || 'Chikhli, Buldhana',
   address: env.VITE_STUDIO_ADDRESS || 'Maharashtra - 443201',

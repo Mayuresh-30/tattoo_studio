@@ -1,5 +1,9 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <rect width="64" height="64" rx="8" fill="#171817" />
-  <path d="M15 48 27 16h8l14 32h-9l-3-8H25l-3 8h-7Zm13-15h7l-4-10-3 10Z" fill="#e9e5de" />
-  <path d="M44 17h7v30h-7z" fill="#c5a67a" />
+  <defs>
+    <clipPath id="round-logo">
+      <circle cx="32" cy="32" r="31" />
+    </clipPath>
+  </defs>
+  <circle cx="32" cy="32" r="31" fill="#fff" />
+  <image href="/logo/images.jpeg" width="64" height="64" preserveAspectRatio="xMidYMid slice" clip-path="url(#round-logo)" />
 </svg>

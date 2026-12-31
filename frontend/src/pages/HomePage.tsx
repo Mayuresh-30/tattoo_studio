@@ -27,7 +27,7 @@ function LandingIntro() {
   if (!active) return null
   return (
     <div className="landing-intro" aria-hidden="true">
-      <div className="landing-word">AK</div>
+      <img className="landing-logo" src={studio.logo} alt="" />
       <div className="landing-lines"><i /><i /><i /></div>
       <div className="landing-count">093</div>
     </div>
@@ -35,11 +35,29 @@ function LandingIntro() {
 }
 
 function Hero() {
+  const [reducedMotion, setReducedMotion] = useState(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches)
+
+  useEffect(() => {
+    const mediaQuery = window.matchMedia('(prefers-reduced-motion: reduce)')
+    const update = () => setReducedMotion(mediaQuery.matches)
+    mediaQuery.addEventListener('change', update)
+    return () => mediaQuery.removeEventListener('change', update)
+  }, [])
+
   return (
     <section className="hero-root" id="top" data-atmosphere="hero" aria-labelledby="hero-title">
       <LandingIntro />
       <div className="hero-portrait" aria-hidden="true">
-        <img src={portfolio[0].src} alt="" fetchPriority="high" />
+        <video
+          key={reducedMotion ? 'reduced-motion' : 'motion'}
+          src={encodeURI(studio.heroVideo)}
+          poster={reducedMotion ? portfolio[0].src : undefined}
+          autoPlay={!reducedMotion}
+          loop={!reducedMotion}
+          muted
+          playsInline
+          preload="metadata"
+        />
       </div>
       <div className="hero-noise" aria-hidden="true" />
       <div className="hero-content">
@@ -57,7 +75,7 @@ function Hero() {
           <defs><path id="seal-path" d="M90,90 m-66,0 a66,66 0 1,1 132,0 a66,66 0 1,1 -132,0" /></defs>
           <text><textPath href="#seal-path">CUSTOM TATTOO · CHIKHLI · CUSTOM TATTOO · </textPath></text>
         </svg>
-        <span>AK</span>
+        <img className="hero-seal-logo" src={studio.logo} alt="" />
       </div>
       <div className="hero-side-mark" aria-hidden="true">EST. DEMO / 093</div>
     </section>
@@ -328,7 +346,10 @@ export default function HomePage() {
         <Details />
       </main>
       <footer className="footer-root" data-atmosphere="footer">
-        <a className="footer-brand" href="#top">{studio.name}<span>Independent tattoo studio</span></a>
+        <a className="footer-brand" href="#top">
+          <img className="footer-brand-logo" src={studio.logo} alt="" />
+          <span className="footer-brand-copy">{studio.name}<small>Independent tattoo studio</small></span>
+        </a>
         <p>{studio.notice}</p>
         <a className="footer-top" href="#top">Back to top ↑</a>
         <div className="footer-bottom"><span>© {new Date().getFullYear()} {studio.name}</span><span>Demo experience</span></div>
