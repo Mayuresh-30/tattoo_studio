@@ -77,3 +77,61 @@ export const portfolio = [
   { src: '/images/images%20(2).jpeg', alt: 'Geometric tattoo sleeve seen on a person outdoors', title: 'Form in motion', style: 'Geometric' },
   { src: '/images/images%20(3).jpeg', alt: 'Large ornamental back tattoo with a bold symmetrical mask design', title: 'Body composition', style: 'Large scale' },
 ] as const
+
+export const galleryCategories = ['Tattoo Art', 'Tattoo Removal', 'Piercing'] as const
+export type GalleryCategory = (typeof galleryCategories)[number]
+export type GalleryImage = {
+  id: string
+  src: string
+  alt: string
+  title: string
+  description: string
+  category: GalleryCategory
+}
+
+export const galleryImages = [
+  ...portfolio.map((image, index) => ({
+    id: `tattoo-art-${index + 1}`,
+    src: image.src,
+    alt: image.alt,
+    title: image.title,
+    description: image.alt,
+    category: 'Tattoo Art' as const,
+  })),
+  {
+    id: 'tattoo-removal-1',
+    src: '/images/What-Is-Laser-Tattoo-Removal.webp',
+    alt: 'Laser treatment applied to an arm tattoo during a removal session',
+    title: 'Focused treatment',
+    description: 'A close reference to the equipment and process used in tattoo removal.',
+    category: 'Tattoo Removal',
+  },
+  {
+    id: 'tattoo-removal-2',
+    src: '/images/laser-tattoo-removal.webp',
+    alt: 'A treatment device positioned over a tattoo on an arm',
+    title: 'Treatment detail',
+    description: 'A closer look at a laser device positioned over a tattoo.',
+    category: 'Tattoo Removal',
+  },
+  {
+    id: 'piercing-1',
+    src: '/images/piercing1.webp',
+    alt: 'A close-up of an ear with several small stud piercings',
+    title: 'Curated placement',
+    description: 'A considered combination of small lobe and cartilage piercings.',
+    category: 'Piercing',
+  },
+  {
+    id: 'piercing-2',
+    src: '/images/piercing2.webp',
+    alt: 'An ear with decorative cartilage and lobe piercings',
+    title: 'Piercing study',
+    description: 'A composition of decorative cartilage and lobe jewellery.',
+    category: 'Piercing',
+  },
+] satisfies readonly GalleryImage[]
+
+export const featuredGalleryImages = galleryCategories
+  .map((category) => galleryImages.find((image) => image.category === category))
+  .filter((image): image is NonNullable<(typeof galleryImages)[number]> => image !== undefined)

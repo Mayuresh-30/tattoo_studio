@@ -1,6 +1,10 @@
-import { useEffect, useRef, useState } from 'react'
+import { AnimatePresence, motion, useMotionValueEvent, useReducedMotion, useScroll, useSpring, useTransform } from 'framer-motion'
+import type { MotionValue } from 'framer-motion'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import type { FormEvent, ReactNode } from 'react'
-import { buildWhatsAppUrl, portfolio, studio, studioLinks } from '../config/studio'
+import { buildWhatsAppUrl, featuredGalleryImages, galleryCategories, galleryImages, portfolio, studio, studioLinks } from '../config/studio'
+import type { GalleryCategory, GalleryImage } from '../config/studio'
 import { DynamicAtmosphere, FloatingSocialButtons, GlassNavbar, WhatsAppCTA } from '../components/StudioChrome'
 
 function SectionHeading({ number, title, aside }: { number: string; title: ReactNode; aside?: string }) {
@@ -97,41 +101,227 @@ function AboutStudio() {
   )
 }
 
-function Portfolio({ onSelect }: { onSelect: (index: number) => void }) {
+function GalleryBubbleCard({
+  image,
+  index,
+  galleryProgress,
+  reducedMotion,
+  onSelect,
+}: {
+  image: GalleryImage
+  index: number
+  galleryProgress: MotionValue<number>
+  reducedMotion: boolean
+  onSelect: (imageId: string) => void
+}) {
+  const start = index * 0.27
+  const range = [start, start + 0.055, start + 0.11, start + 0.2, start + 0.3]
+  const x = useTransform(galleryProgress, range, ['55vw', '18vw', '0vw', '0vw', '-45vw'])
+  const y = useTransform(galleryProgress, range, ['45vh', '14vh', '0vh', '0vh', '-28vh'])
+  const rotate = useTransform(galleryProgress, range, [4, 1, 0, 0, -4])
+  const scale = useTransform(galleryProgress, range, [0.65, 0.94, 1, 1, 0.78])
+  const opacity = useTransform(galleryProgress, range, [0, 0.8, 1, 1, 0])
+
+  return (
+    <motion.button
+      className="gallery-bubble-card"
+      type="button"
+      style={reducedMotion ? undefined : { x, y, rotate, scale, opacity, zIndex: index + 1 }}
+      onClick={() => onSelect(image.id)}
+      aria-label={`View ${image.title} in the gallery`}
+    >
+      <span className="gallery-bubble-frame">
+        <img src={image.src} alt={image.alt} loading="lazy" />
+        <span className="gallery-bubble-shade" aria-hidden="true" />
+        <span className="gallery-bubble-copy">
+          <small>{image.category}</small>
+          <b>{image.title}</b>
+          <span>{image.description}</span>
+        </span>
+        <span className="gallery-bubble-open" aria-hidden="true">↗</span>
+      </span>
+    </motion.button>
+  )
+}
+
+function Portfolio() {
+  const [galleryOpen, setGalleryOpen] = useState(false)
+  const [initialImageId, setInitialImageId] = useState<string | null>(null)
+  const [activeSlide, setActiveSlide] = useState(0)
+  const scrollTrack = useRef<HTMLDivElement>(null)
+  const { scrollYProgress } = useScroll({ target: scrollTrack, offset: ['start start', 'end end'] })
+  const galleryProgress = useSpring(scrollYProgress, { stiffness: 180, damping: 32, restDelta: 0.001 })
+  const reducedMotion = useReducedMotion()
+  const progressScale = useTransform(galleryProgress, [0, 1], [0, 1])
+  const viewAllOpacity = useTransform(galleryProgress, [0.82, 0.93, 1], [0, 1, 1])
+  const viewAllScale = useTransform(galleryProgress, [0.82, 0.93, 1], [0.85, 1, 1])
+  const viewAllY = useTransform(galleryProgress, [0.82, 0.93, 1], ['3rem', '0rem', '0rem'])
+  const activeImage = featuredGalleryImages[activeSlide] ?? featuredGalleryImages[0]
+  const orbitLabels = ['Test 01', 'Test 02', 'Test 03', 'Test 04', 'Test 05', 'Test 06', 'Test 07'] as const
+  const closeGallery = useCallback(() => setGalleryOpen(false), [])
+  const openGallery = useCallback((imageId?: string) => {
+    setInitialImageId(imageId ?? null)
+    setGalleryOpen(true)
+  }, [])
+
+  useMotionValueEvent(galleryProgress, 'change', (value) => {
+    const nextSlide = Math.min(galleryCategories.length - 1, Math.floor(value * galleryCategories.length))
+    setActiveSlide((currentSlide) => currentSlide === nextSlide ? currentSlide : nextSlide)
+  })
+
   return (
     <section className="portfolio section-shell" id="gallery" data-atmosphere="portfolio">
-      <SectionHeading number="01" aside="Selected work / demo references" title={<>The<br /><em>gallery.</em></>} />
-      <div className="portfolio-grid">
-        {portfolio.map((item, index) => (
-          <button className={`portfolio-card portfolio-card-${index + 1}`} type="button" key={item.src} onClick={() => onSelect(index)} aria-label={`View ${item.title}, ${item.style}`}>
-            <span className="portfolio-image"><img src={item.src} alt={item.alt} loading="lazy" /></span>
-            <span className="portfolio-meta"><b>{item.title}</b><small>{item.style}</small><i aria-hidden="true">↗</i></span>
-          </button>
-        ))}
+      <SectionHeading number="01" aside="Three expressions / selected work" title={<>The<br /><em>gallery.</em></>} />
+      <div className={`gallery-scroll-track ${reducedMotion ? 'gallery-scroll-track-static' : ''}`} ref={scrollTrack}>
+        <div className="gallery-sticky-stage">
+          <aside className="gallery-copy-panel" aria-live="polite">
+            <div className="gallery-copy-progress" aria-hidden="true">
+              <motion.span className="gallery-copy-progress-fill" style={{ scaleY: progressScale }} />
+            </div>
+            <AnimatePresence mode="wait" initial={false}>
+              {activeImage && (
+                <motion.div
+                  className="gallery-copy-content"
+                  key={activeImage.id}
+                  initial={reducedMotion ? false : { opacity: 0, y: 18 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={reducedMotion ? { opacity: 0 } : { opacity: 0, y: -14 }}
+                  transition={{ duration: reducedMotion ? 0 : 0.32, ease: [0.16, 0.76, 0.24, 1] }}
+                >
+                  <p className="gallery-copy-count">0{activeSlide + 1} <span>/ 0{galleryCategories.length}</span></p>
+                  <p className="gallery-copy-category">{activeImage.category}</p>
+                  <h3>{activeImage.title}</h3>
+                  <p className="gallery-copy-description">{activeImage.description}</p>
+                  <span className="gallery-copy-hint">Scroll to explore <i aria-hidden="true">↓</i></span>
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </aside>
+
+          <div className="gallery-bubble-stage">
+            {featuredGalleryImages.map((image, index) => (
+              <GalleryBubbleCard
+                galleryProgress={galleryProgress}
+                image={image}
+                index={index}
+                key={image.id}
+                reducedMotion={reducedMotion === true}
+                onSelect={openGallery}
+              />
+            ))}
+            {!reducedMotion && (
+              <motion.div
+                className="gallery-orbit-entrance"
+                style={{ opacity: viewAllOpacity, scale: viewAllScale }}
+                aria-hidden="true"
+              >
+                <div className="gallery-orbit-ring">
+                  {orbitLabels.map((label) => (
+                    <span className="gallery-orbit-node" key={label}>
+                      <span className="gallery-orbit-label">{label}</span>
+                    </span>
+                  ))}
+                </div>
+              </motion.div>
+            )}
+            <motion.button
+              className="gallery-view-all-button"
+              type="button"
+              style={reducedMotion ? undefined : { opacity: viewAllOpacity, scale: viewAllScale, y: viewAllY }}
+              onClick={() => openGallery()}
+            >
+              <span>Explore all works</span>
+              <b>{String(galleryImages.length).padStart(2, '0')} images</b>
+              <i aria-hidden="true">↗</i>
+            </motion.button>
+          </div>
+        </div>
       </div>
       <p className="portfolio-note">Supplied imagery is used only as a visual reference. Replace with verified artist work before publication.</p>
+      <GalleryDialog isOpen={galleryOpen} initialImageId={initialImageId} onClose={closeGallery} />
     </section>
   )
 }
 
+const serviceShowcaseItems = [
+  {
+    number: '01',
+    eyebrow: 'TATTOO ART',
+    title: 'Art, made for you.',
+    copy: 'Custom artwork shaped around your idea, placement and scale.',
+    image: '/images/images.jpeg',
+    alt: 'Detailed blackwork tattoo running down a forearm',
+    imageLabel: 'Custom composition',
+    detail: 'DESIGN · PLACEMENT · DETAIL',
+    highlights: ['Original artwork', 'Placement-aware design', 'Scale and detail planned'],
+    actionLabel: 'Explore tattoo work',
+    actionHref: '#gallery',
+  },
+  {
+    number: '02',
+    eyebrow: 'PIERCING',
+    title: 'Precision in every detail.',
+    copy: 'Thoughtful placement and clear guidance for a considered choice.',
+    image: '/images/piercing1.webp',
+    alt: 'A close-up of an ear with several small stud piercings',
+    imageLabel: 'Placement study',
+    detail: 'PLACEMENT · CARE · GUIDANCE',
+    highlights: ['Thoughtful placement', 'Jewellery options discussed', 'Aftercare guidance'],
+    actionLabel: 'Explore piercing work',
+    actionHref: '#gallery',
+  },
+  {
+    number: '03',
+    eyebrow: 'LASER REMOVAL',
+    title: 'A considered next step.',
+    copy: 'Explore suitability, aftercare and expected sessions in a consultation.',
+    image: '/images/What-Is-Laser-Tattoo-Removal.webp',
+    alt: 'Laser treatment applied to an arm tattoo during a removal session',
+    imageLabel: 'Laser treatment',
+    detail: 'CONSULT · PLAN · TREATMENT',
+    highlights: ['Suitability consultation', 'Session expectations', 'Aftercare planning'],
+    actionLabel: 'Book a consultation',
+    actionHref: '#enquire',
+  },
+] as const
+
 function Services() {
   return (
     <section className="styles-section section-shell" id="services" data-atmosphere="styles">
-      <SectionHeading number="02" aside="Services / tattoo styles" title={<>Choose your<br /><em>direction.</em></>} />
+      <SectionHeading number="02" aside="Studio services / three directions" title={<>The art<br /><em>of change.</em></>} />
+      <div className="service-showcase">
+        {serviceShowcaseItems.map((service) => (
+          <article className="service-row" key={service.number} aria-labelledby={`service-title-${service.number}`}>
+            <header className="service-row-intro">
+              <p className="service-row-eyebrow"><span>{service.number}</span> / {service.eyebrow}</p>
+              <h3 id={`service-title-${service.number}`}>{service.title}</h3>
+            </header>
+            <a className="service-row-image" href="#gallery" aria-label={`Explore gallery: ${service.imageLabel}`}>
+              <img src={service.image} alt={service.alt} loading="lazy" decoding="async" />
+              <span className="service-row-badge">{service.imageLabel}</span>
+              <span className="service-row-caption">{service.detail}</span>
+            </a>
+            <p className="service-row-copy">{service.copy}</p>
+            <div className="service-row-details">
+              <p className="service-row-details-label">IN FOCUS</p>
+              <ul>
+                {service.highlights.map((highlight) => (
+                  <li key={highlight}><span aria-hidden="true">—</span>{highlight}</li>
+                ))}
+              </ul>
+              <a className="service-row-link" href={service.actionHref}>
+                {service.actionLabel}<span aria-hidden="true">↗</span>
+              </a>
+            </div>
+          </article>
+        ))}
+      </div>
       <div className="styles-deck">
         <p>Style gives us a starting language, not a box to work inside.</p>
         <div>
           <span>Every direction is adapted</span>
           <b>By placement · scale · skin</b>
         </div>
-      </div>
-      <div className="service-strip" aria-label="Studio services">
-        {studio.services.map((service) => (
-          <article key={service.number}>
-            <span>{service.number}</span>
-            <div><h3>{service.title}</h3><p>{service.detail}</p></div>
-          </article>
-        ))}
       </div>
       <div className="style-list">
         {studio.styles.map((style) => (
@@ -275,27 +465,257 @@ function Enquiry() {
   )
 }
 
-function GalleryDialog({ index, onClose, onChange }: { index: number | null; onClose: () => void; onChange: (index: number) => void }) {
-  const dialog = useRef<HTMLDialogElement>(null)
-  useEffect(() => {
-    const element = dialog.current
-    if (!element) return
-    if (index !== null && !element.open) element.showModal()
-    if (index === null && element.open) element.close()
-  }, [index])
-  const item = index === null ? null : portfolio[index]
+function ImageLightbox({
+  images,
+  index,
+  onChange,
+}: {
+  images: readonly GalleryImage[]
+  index: number
+  onChange: (index: number) => void
+}) {
+  const reducedMotion = useReducedMotion()
+  const item = images[index]
+  const touchStartX = useRef<number | null>(null)
+
+  if (!item) return null
+
   return (
-    <dialog className="gallery-dialog" ref={dialog} aria-label="Portfolio image" onClose={onClose} onClick={(event) => { if (event.target === dialog.current) onClose() }}>
-      {item && <div className="dialog-content"><button className="dialog-close" type="button" onClick={onClose} aria-label="Close image">Close ×</button><img src={item.src} alt={item.alt} /><div className="dialog-caption"><span>{item.title} · {item.style}</span><div><button type="button" onClick={() => onChange((index! + portfolio.length - 1) % portfolio.length)} aria-label="Previous image">←</button><button type="button" onClick={() => onChange((index! + 1) % portfolio.length)} aria-label="Next image">→</button></div></div></div>}
-    </dialog>
+    <div className="gallery-modal-viewer">
+      <button
+        className="gallery-modal-arrow gallery-modal-arrow-previous"
+        type="button"
+        onClick={() => onChange((index + images.length - 1) % images.length)}
+        aria-label="Previous image"
+      >
+        ←
+      </button>
+      <div
+        className="gallery-modal-image-area"
+        onTouchStart={(event) => { touchStartX.current = event.changedTouches.item(0)?.clientX ?? null }}
+        onTouchEnd={(event) => {
+          const touch = event.changedTouches.item(0)
+          if (!touch || touchStartX.current === null) return
+          const distance = touch.clientX - touchStartX.current
+          if (Math.abs(distance) > 48) onChange((index + (distance < 0 ? 1 : images.length - 1)) % images.length)
+          touchStartX.current = null
+        }}
+      >
+        <AnimatePresence mode="wait" initial={false}>
+          <motion.img
+            className="gallery-modal-image"
+            key={item.id}
+            src={item.src}
+            alt={item.alt}
+            initial={reducedMotion ? false : { opacity: 0, scale: 0.985 }}
+            animate={{ opacity: 1, scale: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: reducedMotion ? 0 : 0.24, ease: [0.16, 0.76, 0.24, 1] }}
+          />
+        </AnimatePresence>
+        <div className="gallery-modal-caption">
+          <small>{item.category}</small>
+          <h2>{item.title}</h2>
+          <p>{item.description}</p>
+        </div>
+      </div>
+      <button
+        className="gallery-modal-arrow gallery-modal-arrow-next"
+        type="button"
+        onClick={() => onChange((index + 1) % images.length)}
+        aria-label="Next image"
+      >
+        →
+      </button>
+    </div>
+  )
+}
+
+function GalleryDialog({
+  isOpen,
+  initialImageId,
+  onClose,
+}: {
+  isOpen: boolean
+  initialImageId: string | null
+  onClose: () => void
+}) {
+  const dialog = useRef<HTMLElement>(null)
+  const closeButton = useRef<HTMLButtonElement>(null)
+  const [activeCategory, setActiveCategory] = useState<'All' | GalleryCategory>('All')
+  const [activeIndex, setActiveIndex] = useState(0)
+  const reducedMotion = useReducedMotion()
+  const categories: readonly ('All' | GalleryCategory)[] = ['All', ...galleryCategories]
+  const filteredImages = activeCategory === 'All'
+    ? galleryImages
+    : galleryImages.filter((image) => image.category === activeCategory)
+  const activeImage = filteredImages[activeIndex] ?? filteredImages[0]
+
+  useEffect(() => {
+    if (!isOpen) return
+
+    const initialImage = galleryImages.find((image) => image.id === initialImageId)
+    const initialCategory = initialImage?.category ?? 'All'
+    const initialImages = initialCategory === 'All'
+      ? galleryImages
+      : galleryImages.filter((image) => image.category === initialCategory)
+    setActiveCategory(initialCategory)
+    setActiveIndex(Math.max(0, initialImages.findIndex((image) => image.id === initialImage?.id)))
+  }, [isOpen, initialImageId])
+
+  useEffect(() => {
+    if (!isOpen) return
+
+    const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null
+    const previousBodyOverflow = document.body.style.overflow
+    const previousRootOverflow = document.documentElement.style.overflow
+    document.body.style.overflow = 'hidden'
+    document.documentElement.style.overflow = 'hidden'
+    closeButton.current?.focus()
+
+    return () => {
+      document.body.style.overflow = previousBodyOverflow
+      document.documentElement.style.overflow = previousRootOverflow
+      if (previousFocus?.isConnected) previousFocus.focus()
+    }
+  }, [isOpen])
+
+  useEffect(() => {
+    if (!isOpen) return
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault()
+        onClose()
+        return
+      }
+      if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+        event.preventDefault()
+        const direction = event.key === 'ArrowRight' ? 1 : -1
+        setActiveIndex((index) => (index + direction + filteredImages.length) % filteredImages.length)
+        return
+      }
+      if (event.key !== 'Tab') return
+
+      const focusable = dialog.current?.querySelectorAll<HTMLElement>('button:not([disabled])')
+      if (!focusable?.length) {
+        event.preventDefault()
+        dialog.current?.focus()
+        return
+      }
+
+      const first = focusable[0]
+      const last = focusable[focusable.length - 1]
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault()
+        last.focus()
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault()
+        first.focus()
+      }
+    }
+
+    window.addEventListener('keydown', handleKeyDown)
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown)
+    }
+  }, [isOpen, onClose, filteredImages.length])
+
+  const selectCategory = (category: 'All' | GalleryCategory) => {
+    setActiveCategory(category)
+    setActiveIndex(0)
+  }
+
+  return (
+    createPortal(
+      <AnimatePresence>
+        {isOpen && activeImage && (
+        <motion.div
+          className="gallery-modal-backdrop"
+          role="presentation"
+          onClick={(event) => { if (event.target === event.currentTarget) onClose() }}
+          initial={reducedMotion ? false : { opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: reducedMotion ? 0 : 0.28 }}
+        >
+          <motion.section
+            ref={dialog}
+            className="gallery-modal-panel"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="gallery-modal-title"
+            tabIndex={-1}
+            initial={reducedMotion ? false : { opacity: 0, scale: 0.96, clipPath: 'inset(3% 4% 3% round 24px)' }}
+            animate={{ opacity: 1, scale: 1, clipPath: 'inset(0% 0% 0% round 0px)' }}
+            exit={reducedMotion ? { opacity: 0 } : { opacity: 0, scale: 0.985, clipPath: 'inset(2% 3% 2% round 18px)' }}
+            transition={{ duration: reducedMotion ? 0 : 0.34, ease: [0.16, 0.76, 0.24, 1] }}
+          >
+            <h2 className="sr-only" id="gallery-modal-title">Selected work gallery</h2>
+            <header className="gallery-modal-topbar">
+              <nav className="gallery-filter-list" aria-label="Filter gallery by category">
+                {categories.map((category) => (
+                <motion.button
+                  className={`gallery-filter-button ${activeCategory === category ? 'is-active' : ''}`}
+                  key={category}
+                  type="button"
+                  aria-pressed={activeCategory === category}
+                  onClick={() => selectCategory(category)}
+                >
+                  {activeCategory === category && (
+                    <motion.span
+                      className="gallery-filter-indicator"
+                      layoutId="gallery-filter-pill"
+                      transition={reducedMotion ? { duration: 0 } : { type: 'spring', stiffness: 500, damping: 38 }}
+                    />
+                  )}
+                  <span>{category}</span>
+                </motion.button>
+                ))}
+              </nav>
+              <div className="gallery-modal-top-actions">
+                <span className="gallery-modal-counter" aria-live="polite">
+                  {String(activeIndex + 1).padStart(2, '0')} <span>/ {String(filteredImages.length).padStart(2, '0')}</span>
+                </span>
+                <button className="gallery-modal-close" ref={closeButton} type="button" onClick={onClose} aria-label="Close gallery">
+                  <span>Exit</span><small aria-hidden="true">ESC</small><b aria-hidden="true">×</b>
+                </button>
+              </div>
+            </header>
+
+            <div className="gallery-modal-content">
+              <ImageLightbox
+                images={filteredImages}
+                index={activeIndex}
+                onChange={setActiveIndex}
+              />
+              <div className="gallery-modal-thumbnails" role="group" aria-label="Choose an image">
+                {filteredImages.map((image, index) => (
+                  <button
+                    className={`gallery-modal-thumbnail ${activeIndex === index ? 'is-active' : ''}`}
+                    key={image.id}
+                    type="button"
+                    onClick={() => setActiveIndex(index)}
+                    aria-label={`Show ${image.title}`}
+                    aria-current={activeIndex === index ? 'true' : undefined}
+                  >
+                    <img src={image.src} alt="" loading="lazy" />
+                  </button>
+                ))}
+              </div>
+            </div>
+          </motion.section>
+        </motion.div>
+        )}
+      </AnimatePresence>,
+      document.body,
+    )
   )
 }
 
 export default function HomePage() {
-  const [selectedImage, setSelectedImage] = useState<number | null>(null)
-
   useEffect(() => {
-    const nodes = document.querySelectorAll<HTMLElement>('.manifesto-grid, .portfolio-card, .styles-deck, .service-strip article, .style-list article, .why-choose-card, .artist-heading, .artist-team, .demo-artist, .reviews-message, .enquiry-heading, .enquiry-form, .faq-list')
+    const nodes = document.querySelectorAll<HTMLElement>('.manifesto-grid, .styles-deck, .style-list article, .why-choose-card, .artist-heading, .artist-team, .demo-artist, .reviews-message, .enquiry-heading, .enquiry-form, .faq-list')
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches || !('IntersectionObserver' in window)) {
       nodes.forEach((node) => (node as HTMLElement).dataset.visible = 'true')
       return
@@ -323,8 +743,8 @@ export default function HomePage() {
       <GlassNavbar />
       <main id="main">
         <Hero />
-        <Portfolio onSelect={setSelectedImage} />
         <Services />
+        <Portfolio />
         <WhyChooseStudio />
         <Artist />
         <AboutStudio />
@@ -354,7 +774,6 @@ export default function HomePage() {
         <div className="footer-bottom"><span>© {new Date().getFullYear()} {studio.name}</span><span>Demo experience</span></div>
       </footer>
       <FloatingSocialButtons />
-      <GalleryDialog index={selectedImage} onClose={() => setSelectedImage(null)} onChange={setSelectedImage} />
     </>
   )
 }
